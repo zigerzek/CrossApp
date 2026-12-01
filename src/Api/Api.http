@@ -1,0 +1,114 @@
+### CrossApp Warehouse API — лаб. 10
+### Запуск: dotnet run --project src/Api   (порт 5080, профіль Development)
+### Відкривати у VS Code з розширенням REST Client, у Visual Studio 2022 або Rider:
+### над кожним запитом з'являється «Send Request».
+
+@baseUrl = http://localhost:5080
+@json = application/json
+
+### 0. API живе?
+GET {{baseUrl}}/health
+
+### 1. Список (пагінація + пошук)
+GET {{baseUrl}}/api/products?page=1&pageSize=5
+
+### 1a. Пошук за назвою або SKU
+GET {{baseUrl}}/api/products?search=цем
+
+### 1b. Товари із залишком менше порогу (варіант «Склад»)
+GET {{baseUrl}}/api/products/low-stock?threshold=20
+
+### 2. CREATE — 201 Created + заголовок Location
+# @name created
+POST {{baseUrl}}/api/products
+Content-Type: {{json}}
+
+{
+  "sku": "A-100",
+  "name": "Цемент М400",
+  "unit": "мішок",
+  "quantity": 40
+}
+
+### id з попередньої відповіді (REST Client / Rider підставляють автоматично)
+@id = {{created.response.body.$.id}}
+
+### 3. READ — 200
+GET {{baseUrl}}/api/products/{{id}}
+
+### 4. UPDATE (PUT повністю замінює товар) — 200
+PUT {{baseUrl}}/api/products/{{id}}
+Content-Type: {{json}}
+
+{
+  "sku": "A-100",
+  "name": "Цемент М500",
+  "unit": "мішок",
+  "quantity": 55
+}
+
+### 4a. PUT з порожньою назвою — 400 ValidationProblem
+PUT {{baseUrl}}/api/products/{{id}}
+Content-Type: {{json}}
+
+{
+  "sku": "A-100",
+  "name": "",
+  "unit": "мішок",
+  "quantity": 55
+}
+
+### 5. DELETE — 204 No Content
+DELETE {{baseUrl}}/api/products/{{id}}
+
+### 6. READ після DELETE — 404 Not Found
+GET {{baseUrl}}/api/products/{{id}}
+
+### 7. Валідація: порожні поля й від'ємна кількість — 400 зі словником errors
+POST {{baseUrl}}/api/products
+Content-Type: {{json}}
+
+{
+  "sku": "",
+  "name": "X",
+  "unit": "",
+  "quantity": -1
+}
+
+### 8. Не той тип поля ("quantity": "abc") — 400, не 500
+POST {{baseUrl}}/api/products
+Content-Type: {{json}}
+
+{
+  "sku": "B-1",
+  "name": "Пісок",
+  "unit": "кг",
+  "quantity": "abc"
+}
+
+### 9. Порожнє тіло — 400
+POST {{baseUrl}}/api/products
+Content-Type: {{json}}
+
+### 10. Дубль SKU (SKU-001 уже є в демо-каталозі) — 409 Conflict (DomainException)
+POST {{baseUrl}}/api/products
+Content-Type: {{json}}
+
+{
+  "sku": "SKU-001",
+  "name": "Ще один цемент",
+  "unit": "шт",
+  "quantity": 1
+}
+
+### 11. Неіснуючий id — 404
+GET {{baseUrl}}/api/products/no-such-id
+
+### 12. Неправильна сторінка — 400
+GET {{baseUrl}}/api/products?page=0&pageSize=500
+
+### 13. Внутрішня помилка — 500 без stack trace і шляхів (лише Development)
+GET {{baseUrl}}/api/diagnostics/error
+
+### 14. OpenAPI-документ
+GET {{baseUrl}}/openapi/v1.json

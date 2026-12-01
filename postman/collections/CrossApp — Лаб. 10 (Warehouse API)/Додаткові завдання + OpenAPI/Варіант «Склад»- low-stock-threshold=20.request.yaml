@@ -1,0 +1,13 @@
+$kind: http-request
+name: "Варіант «Склад»: low-stock?threshold=20"
+url: "{{baseUrl}}/api/products/low-stock?threshold=20"
+method: GET
+queryParams:
+  threshold: "20"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Статус 200 OK", () => pm.response.to.have.status(200));
+      pm.test("Усі залишки < 20", () => pm.response.json().forEach(i => pm.expect(i.quantity).to.be.below(20)));
+    language: text/javascript
+order: 5000

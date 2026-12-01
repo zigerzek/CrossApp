@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/products?page=0&pageSize=500"
+method: GET
+queryParams:
+  page: "0"
+  pageSize: "500"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Статус 400 Bad Request", () => pm.response.to.have.status(400));
+      pm.test("Помилки page і pageSize", () => { const e = pm.response.json().errors; pm.expect(e).to.have.property("page"); pm.expect(e).to.have.property("pageSize"); });
+    language: text/javascript
+order: 3000

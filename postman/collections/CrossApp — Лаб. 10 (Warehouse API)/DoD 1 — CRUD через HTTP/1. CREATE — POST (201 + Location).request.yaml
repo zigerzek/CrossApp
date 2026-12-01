@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{baseUrl}}/api/products"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sku": "{{sku}}",
+      "name": "Цемент М400",
+      "unit": "мішок",
+      "quantity": 40
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // унікальний SKU, щоб колекцію можна було проганяти багато разів
+      pm.collectionVariables.set("sku", "A-" + Date.now().toString().slice(-6));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("Статус 201 Created", () => pm.response.to.have.status(201));
+      const p = pm.response.json();
+      pm.test("Є заголовок Location", () => pm.response.to.have.header("Location"));
+      pm.test("Location веде на /api/products/{id}", () => pm.expect(pm.response.headers.get("Location")).to.include(p.id));
+      pm.test("Повернуто ProductDto з id від сервера", () => { pm.expect(p.id).to.be.a("string").and.not.empty; pm.expect(p.sku).to.eql(pm.collectionVariables.get("sku")); pm.expect(p.quantity).to.eql(40); });
+      pm.collectionVariables.set("id", p.id);
+    language: text/javascript
+order: 2000

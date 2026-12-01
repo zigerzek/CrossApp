@@ -1,0 +1,6 @@
+$kind: collection
+description: "Захист лаб. 10. Перед прогоном: dotnet run --project src/Api (порт 5080). Папки відповідають пунктам Definition of Done. Запуск усього: правий клік на колекції → Run collection."
+variables:
+  baseUrl: http://localhost:5080
+  id: ""
+  sku: A-100

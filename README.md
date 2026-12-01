@@ -2,7 +2,7 @@
 
 Навчальний проєкт з курсу кросплатформної розробки (.NET 10). **Домен:** склад будівельних матеріалів, сутність `Goods` (id, sku, name, unit, quantity) + партії `Batch`.
 
-**Поточний етап — лабораторна робота 9:** шляхи без жорстких літералів, конфігурація з `appsettings.json` із перевизначенням змінними середовища, `user-secrets`, імпорт/експорт усієї колекції в JSON. Функціонал лаб. 1–8 (у тому числі всі додаткові завдання лаб. 8) збережено.
+**Поточний етап — лабораторна робота 10:** друга точка входу `src/Api` — Minimal API з CRUD над тим самим `Core`, DTO-контракт, валідація (400 ValidationProblem), ProblemDetails (RFC 9457), OpenAPI + Scalar у Development, сховище через DI. Виконано всі 4 додаткові завдання (пагінація, FluentValidation, 409 для `DomainException`, інтеграційні тести). `Cli` і функціонал лаб. 1–9 збережено.
 
 ---
 
@@ -15,6 +15,7 @@ CrossApp/
 ├── data/                     вхідні приклади (catalog.json, sample.*, bad_sample.json, *.csv) — у git
 ├── docs/                     звіти й матеріали до захисту (по папках lab04 … lab09)
 ├── scripts/
+│   ├── lab10-demo.sh         повний curl-сценарій ЛР10 (Api має бути запущений)
 │   ├── lab09-demo.sh         повний сценарій перевірки ЛР9 для Git Bash
 │   └── tidy-structure.sh     одноразове прибирання зайвих/дублюючих файлів
 ├── src/
@@ -23,8 +24,18 @@ CrossApp/
 │   │   ├── Configuration/    AppOptions, StorageOptions, LoggingOptions, WarehouseOptions   ← лаб. 9
 │   │   ├── Domain/ Dto/ Events/ Import/ Reports/ Services/
 │   │   ├── Storage/          FileCatalogStore, InMemory…, Caching…, JsonCatalogImporter, CatalogJson ← лаб. 9
+│   │   │                     SynchronizedCatalogStore (потокобезпечна обгортка для Singleton)    ← лаб. 10
 │   │   └── DomainException.cs
-│   └── Cli/                  точка входу
+│   ├── Api/                  HTTP-точка входу (Minimal API)                                      ← лаб. 10
+│   │   ├── Program.cs        DI, ProblemDetails, OpenAPI/Scalar (Development), маршрути
+│   │   ├── Contracts/        ProductDto (вихідний), SaveProductRequest (вхідний), PagedResponse
+│   │   ├── Endpoints/        ProductEndpoints — /api/products
+│   │   ├── Validation/       SaveProductRequestValidator (FluentValidation), ValidationFilter<T>
+│   │   ├── Infrastructure/   DomainExceptionHandler (409), ApiExceptionHandler (400/415/500), реєстрація сховища
+│   │   ├── Properties/launchSettings.json   порт 5080
+│   │   ├── appsettings.json  Catalog:Provider (Memory|File), Storage
+│   │   └── Api.http          готові запити (VS Code REST Client / Visual Studio / Rider)
+│   └── Cli/                  консольна точка входу
 │       ├── appsettings.json, appsettings.Development.json, appsettings.Production.json         ← лаб. 9
 │       ├── Configuration/    AppConfiguration (збирання джерел конфігурації)                   ← лаб. 9
 │       ├── Logging/          ConsoleLog (рівень з Logging:MinimumLevel)
@@ -33,11 +44,12 @@ CrossApp/
 │       ├── Notifications/    ConsoleSink, FileSink (лаб. 6)
 │       └── Program.cs        розбір аргументів + диспетчеризація команд
 └── tests/
+    ├── Api.Tests/            інтеграційні тести WebApplicationFactory<Program>              ← лаб. 10
     ├── Core.Tests/           xUnit (посилається лише на Core)
     └── DomainChecks, ServiceChecks, EventChecks, ReportChecks   консольні перевірки лаб. 4–7
 ```
 
-Пакети конфігурації (`Microsoft.Extensions.Configuration.*`) підключено лише в `src/Cli`: домен нічого не знає про JSON-файли та user-secrets.
+Пакети конфігурації (`Microsoft.Extensions.Configuration.*`) підключено лише в `src/Cli`, а ASP.NET Core, OpenAPI, Scalar і FluentValidation — лише в `src/Api`: `Core` не знає ні про HTTP, ні про JSON-файли налаштувань.
 
 ---
 
@@ -46,7 +58,10 @@ CrossApp/
 ```bash
 cd /c/dev/CrossApp
 dotnet build CrossApp.slnx
-dotnet test tests/Core.Tests
+dotnet test CrossApp.slnx
+
+# Лаб. 10 — API на http://localhost:5080, UI: http://localhost:5080/scalar/v1
+dotnet run --project src/Api
 
 # Лаб. 9
 dotnet run --project src/Cli -- config            # активна конфігурація
@@ -59,6 +74,103 @@ dotnet run --project src/Cli -- add SKU-500 "Гвинт" 25     # одиниця
 Повний сценарій перевірки однією командою: `bash scripts/lab09-demo.sh`.
 
 > Одну зібрану програму можна запускати швидше: `dotnet build` один раз, далі `dotnet run --no-build --project src/Cli -- <команда>`.
+
+---
+
+## Лабораторна 10: Minimal API, CRUD, валідація, OpenAPI (Scalar)
+
+### Запуск і порт
+
+Порт зафіксовано в `src/Api/Properties/launchSettings.json` — **http://localhost:5080**, профіль `http` = `Development`.
+
+```bash
+dotnet run --project src/Api                                   # профіль http, Development, відкриє Scalar
+dotnet run --project src/Api --urls http://localhost:5080      # те саме, порт явно
+dotnet run --project src/Api --launch-profile production       # Production: OpenAPI/Scalar вимкнено
+```
+
+| Адреса | Що там |
+| --- | --- |
+| http://localhost:5080/scalar/v1 | Scalar UI — інтерактивна документація, кнопка «Send» (лише Development) |
+| http://localhost:5080/openapi/v1.json | OpenAPI-документ (лише Development) |
+| http://localhost:5080/health | `{"status":"ok"}` |
+| http://localhost:5080/ | перенаправлення на Scalar (лише Development) |
+
+> «Address already in use» — порт 5080 зайнятий попереднім запуском: закрийте його (Ctrl+C) або вкажіть інший `--urls`.
+
+### Маршрути
+
+| Метод | Шлях | Тіло | Відповіді |
+| --- | --- | --- | --- |
+| GET | `/api/products?page=1&pageSize=20&search=` | — | 200 `{items,total,page,pageSize}`; 400 (page < 1, pageSize ∉ 1..100) |
+| GET | `/api/products/low-stock?threshold=5` | — | 200 `[ProductDto]` (quantity < threshold); 400 (threshold < 0) |
+| GET | `/api/products/{id}` | — | 200 `ProductDto`; 404 |
+| POST | `/api/products` | `SaveProductRequest` | 201 + `Location`; 400 ValidationProblem; 409 дубль SKU; 415 без JSON |
+| PUT | `/api/products/{id}` | `SaveProductRequest` | 200 `ProductDto`; 400; 404; 409 SKU іншого товару |
+| DELETE | `/api/products/{id}` | — | 204; 404 |
+
+`ProductDto` = `{ id, sku, name, unit, quantity }`, `SaveProductRequest` = `{ sku, name, unit, quantity }` (id генерує сервер / береться з маршруту).
+
+Правила `SaveProductRequest`: `sku` — обов'язковий, ≤ 32; `name` — обов'язкова, ≤ 200; `unit` — обов'язкова, ≤ 20; `quantity` — 0…1 000 000.
+
+### Приклади curl (Git Bash)
+
+```bash
+# створити → 201 Created, Location: /api/products/<id>
+curl -i -X POST http://localhost:5080/api/products -H "Content-Type: application/json" \
+  -d '{"sku":"A-100","name":"Цемент М400","unit":"мішок","quantity":40}'
+
+ID=<id з відповіді>
+curl -i http://localhost:5080/api/products/$ID                                   # 200
+curl -i -X PUT http://localhost:5080/api/products/$ID -H "Content-Type: application/json" \
+  -d '{"sku":"A-100","name":"Цемент М500","unit":"мішок","quantity":55}'          # 200
+curl -i -X DELETE http://localhost:5080/api/products/$ID                         # 204
+curl -i http://localhost:5080/api/products/$ID                                   # 404
+
+# валідація → 400 зі словником errors
+curl -i -X POST http://localhost:5080/api/products -H "Content-Type: application/json" \
+  -d '{"sku":"","name":"X","unit":"","quantity":-1}'
+# не той тип поля → 400, не 500
+curl -i -X POST http://localhost:5080/api/products -H "Content-Type: application/json" \
+  -d '{"sku":"B-1","name":"Пісок","unit":"кг","quantity":"abc"}'
+# дубль SKU → 409 Conflict
+curl -i -X POST http://localhost:5080/api/products -H "Content-Type: application/json" \
+  -d '{"sku":"SKU-001","name":"Дубль","unit":"шт","quantity":1}'
+
+# список, пошук (кирилицю кодуємо через -G --data-urlencode), low-stock
+curl "http://localhost:5080/api/products?page=2&pageSize=5"
+curl -G http://localhost:5080/api/products --data-urlencode "search=цем"
+curl "http://localhost:5080/api/products/low-stock?threshold=20"
+# штучний виняток → 500 без stack trace (лише Development)
+curl -i http://localhost:5080/api/diagnostics/error
+```
+
+**PowerShell:** `curl` там — це псевдонім `Invoke-WebRequest`. Пишіть `curl.exe` або користуйтеся `Invoke-RestMethod`:
+
+```powershell
+$body = @{ sku = "A-100"; name = "Цемент М400"; unit = "мішок"; quantity = 40 } | ConvertTo-Json
+$p = Invoke-RestMethod -Method Post http://localhost:5080/api/products -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body))
+Invoke-RestMethod http://localhost:5080/api/products/$($p.id)
+Invoke-RestMethod -Method Delete http://localhost:5080/api/products/$($p.id)
+```
+
+Повний сценарій: запустити API в одному терміналі, в іншому — `bash scripts/lab10-demo.sh`. Ті самі запити є в `src/Api/Api.http`.
+
+### Як це влаштовано
+
+- **DTO окремо від домену.** `Goods` має приватний стан, фабрику з інваріантами й службове поле `Note`; клієнтам віддається лише `ProductDto`. Зміни всередині сутності не ламають HTTP-контракт, на який з тижня 12 спиратиметься Blazor.
+- **Валідація** — `SaveProductRequestValidator` (FluentValidation) через `ValidationFilter<T>` (`AddEndpointFilter`): обробник маршруту при помилках навіть не викликається, клієнт отримує `400` + `errors` по полях.
+- **Помилки** — `AddProblemDetails` + `UseExceptionHandler` + `UseStatusCodePages`: усі 4xx/5xx у форматі RFC 9457. `DomainExceptionHandler` → 409, `ApiExceptionHandler` → 400/415 для нерозбірного тіла і 500 з загальним текстом для решти; деталі лише в лозі сервера.
+- **DI.** `ICatalogStore` зареєстровано як **Singleton** (дані живуть увесь час роботи процесу) і обгорнуто в `SynchronizedCatalogStore` (lock), бо запити виконуються паралельно. Обробники отримують сховище параметром делегата. Валідатор без стану — теж Singleton. Scoped з'явиться на тижні 11 разом із `DbContext`.
+- **Сховище** вибирається в `src/Api/appsettings.json`: `Catalog:Provider` = `Memory` (типово, із 18 демо-товарами) або `File` (JSON-файл лаб. 9, `data/api-items.json`). Перевизначення без зміни файлу: `Catalog__Provider=File dotnet run --project src/Api`.
+- `ICatalogStore` лишається синхронним (як домовлено в лаб. 9); асинхронний контракт тижня 8 — це `ICatalogImporter`. На тижні 11 реалізацію сховища буде замінено на EF Core, маршрути й DTO не зміняться.
+
+### Додаткові завдання
+
+1. **Пагінація і пошук** — `GET /api/products?page=&pageSize=&search=` → `{ items, total, page, pageSize }`.
+2. **FluentValidation** — `Validation/SaveProductRequestValidator.cs` + `ValidationFilter<T>` через `AddEndpointFilter`.
+3. **DomainException → 409** — окремий `Infrastructure/DomainExceptionHandler.cs` (дубль SKU).
+4. **Інтеграційні тести** — `tests/Api.Tests` на `WebApplicationFactory<Program>`: POST → 201, GET за `Location` → 200, повний CRUD, 400/404/409/415/500, пагінація, OpenAPI.
 
 ---
 
@@ -203,7 +315,9 @@ dotnet run --project src/Cli -- report-top --cache --factory --list-only   # п�
 ## Тести
 
 ```bash
-dotnet test tests/Core.Tests                                  # 36 тестів xUnit (лаб. 8 — 16, лаб. 9 — 20)
+dotnet test CrossApp.slnx                                     # усі xUnit-тести: Core.Tests + Api.Tests
+dotnet test tests/Core.Tests                                  # 39 тестів xUnit (лаб. 8 — 16, лаб. 9 — 20, лаб. 10 — 3)
+dotnet test tests/Api.Tests                                   # 24 інтеграційні тести API (лаб. 10)
 dotnet run --project tests/DomainChecks                       # 56 перевірок (лаб. 4)
 dotnet run --project tests/ServiceChecks                      # 44 перевірки (лаб. 5)
 dotnet run --project tests/EventChecks                        # 34 перевірки (лаб. 6)
@@ -213,6 +327,16 @@ dotnet run --project tests/ReportChecks                       # 9 перевір
 Нові тести лаб. 9: `StorageOptionsTests` (відносний/абсолютний шлях, `LocalApplicationData`, захист від `FileName` з каталогами), `ConfigurationLayeringTests` (пізніше джерело перекриває раніше, `__` у змінних середовища, секрет за ключем), `FileCatalogStoreTests` (camelCase, кирилиця без `\uXXXX`, відсутність `.tmp`, зіпсований JSON, сумісність зі старим PascalCase-форматом), `CollectionRoundTripTests` (експорт → імпорт власного файлу з нульовим залишком; `--file` лаб. 8 лишається суворим).
 
 ---
+
+## Definition of Done — лаб. 10
+
+| Пункт | Стан | Як показати |
+| --- | :---: | --- |
+| CRUD відповідає через HTTP; OpenAPI/Scalar у Development описує всі маршрути | ✅ | `dotnet run --project src/Api` → http://localhost:5080/scalar/v1 |
+| Валідація дає 400 з переліком полів, відсутність сутності — 404 | ✅ | POST з порожніми полями; GET неіснуючого id |
+| Виняток не показує клієнтові деталей; сховище отримується через DI | ✅ | `/api/diagnostics/error` → 500 без stack trace; `AddCatalogStore` у `Program.cs` |
+| Порт і команди запуску в README з прикладами curl | ✅ | розділ «Лабораторна 10» вище |
+| Cli і тести працюють; build і test зелені; коміт `lab10` | ✅ | `dotnet build CrossApp.slnx`, `dotnet test CrossApp.slnx` |
 
 ## Definition of Done — лаб. 9
 
@@ -231,7 +355,7 @@ dotnet run --project tests/ReportChecks                       # 9 перевір
 bash scripts/tidy-structure.sh      # один раз: прибрати дублікати, розкласти docs по папках
 git add -A
 git status --short                  # переконатися, що secrets.json / items.json не потрапили
-git commit -m "lab09: appsettings, user-secrets, CROSSAPP_* env, JSON import/export, atomic write"
+git commit -m "lab10: Minimal API CRUD, DTO, FluentValidation, ProblemDetails, OpenAPI/Scalar, Api.Tests"
 ```
 
 Звіт і відповіді на питання для захисту: `docs/lab09/lab09-report.md`.

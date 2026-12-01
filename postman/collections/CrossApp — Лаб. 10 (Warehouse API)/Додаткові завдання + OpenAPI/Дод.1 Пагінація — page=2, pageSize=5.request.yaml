@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/products?page=2&pageSize=5"
+method: GET
+queryParams:
+  page: "2"
+  pageSize: "5"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Статус 200 OK", () => pm.response.to.have.status(200));
+      const r = pm.response.json();
+      pm.test("Формат {items,total,page,pageSize}", () => { pm.expect(r.page).to.eql(2); pm.expect(r.pageSize).to.eql(5); pm.expect(r.items.length).to.be.at.most(5); pm.expect(r.total).to.be.at.least(r.items.length); });
+    language: text/javascript
+order: 1000

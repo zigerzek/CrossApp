@@ -1,0 +1,11 @@
+$kind: http-request
+url: "{{baseUrl}}/openapi/v1.json"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Статус 200 OK", () => pm.response.to.have.status(200));
+      const paths = Object.keys(pm.response.json().paths);
+      pm.test("Є /api/products і /api/products/{id}", () => { pm.expect(paths.some(p => p.replace(/\/$/, "") === "/api/products")).to.be.true; pm.expect(paths).to.include("/api/products/{id}"); pm.expect(paths).to.include("/api/products/low-stock"); });
+    language: text/javascript
+order: 6000

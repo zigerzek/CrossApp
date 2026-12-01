@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{baseUrl}}/api/products?search=цем"
+method: GET
+queryParams:
+  search: цем
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Статус 200 OK", () => pm.response.to.have.status(200));
+      pm.test("Усі знайдені містять «цем»", () => pm.response.json().items.forEach(i => pm.expect((i.name + i.sku).toLowerCase()).to.include("цем")));
+    language: text/javascript
+order: 2000

@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/products/{{id}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Статус 200 OK", () => pm.response.to.have.status(200));
+      pm.test("Той самий товар", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get("id")));
+    language: text/javascript
+order: 3000

@@ -1,0 +1,597 @@
+{
+  "info": {
+    "name": "CrossApp — Лаб. 10 (Warehouse API)",
+    "description": "Захист лаб. 10. Перед прогоном: dotnet run --project src/Api (порт 5080). Папки відповідають пунктам Definition of Done. Запуск усього: правий клік на колекції → Run collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "DoD 1 — CRUD через HTTP",
+      "item": [
+        {
+          "name": "0. Health — API запущено",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status = ok\", () => pm.expect(pm.response.json().status).to.eql(\"ok\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "1. CREATE — POST (201 + Location)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// унікальний SKU, щоб колекцію можна було проганяти багато разів",
+                  "pm.collectionVariables.set(\"sku\", \"A-\" + Date.now().toString().slice(-6));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 201 Created\", () => pm.response.to.have.status(201));",
+                  "const p = pm.response.json();",
+                  "pm.test(\"Є заголовок Location\", () => pm.response.to.have.header(\"Location\"));",
+                  "pm.test(\"Location веде на /api/products/{id}\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(p.id));",
+                  "pm.test(\"Повернуто ProductDto з id від сервера\", () => { pm.expect(p.id).to.be.a(\"string\").and.not.empty; pm.expect(p.sku).to.eql(pm.collectionVariables.get(\"sku\")); pm.expect(p.quantity).to.eql(40); });",
+                  "pm.collectionVariables.set(\"id\", p.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"{{sku}}\",\n  \"name\": \"Цемент М400\",\n  \"unit\": \"мішок\",\n  \"quantity\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2. READ — GET за id (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Той самий товар\", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"id\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/{{id}}"
+          }
+        },
+        {
+          "name": "3. UPDATE — PUT (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Дані замінено\", () => { const p = pm.response.json(); pm.expect(p.name).to.eql(\"Цемент М500\"); pm.expect(p.quantity).to.eql(55); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/{{id}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"{{sku}}\",\n  \"name\": \"Цемент М500\",\n  \"unit\": \"мішок\",\n  \"quantity\": 55\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4. DELETE (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 204 No Content\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/{{id}}"
+          }
+        },
+        {
+          "name": "5. READ після DELETE (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 404 Not Found\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Формат ProblemDetails (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/{{id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "DoD 2 — Валідація 400 і 404",
+      "item": [
+        {
+          "name": "6. POST з помилками в кількох полях (400 + errors)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Формат ProblemDetails (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
+                  "const errors = pm.response.json().errors;",
+                  "pm.test(\"Помилки по полях Sku, Unit, Quantity\", () => { pm.expect(errors).to.have.property(\"Sku\"); pm.expect(errors).to.have.property(\"Unit\"); pm.expect(errors).to.have.property(\"Quantity\"); });",
+                  "pm.test(\"Name коректна — помилки немає\", () => pm.expect(errors).to.not.have.property(\"Name\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"\",\n  \"name\": \"X\",\n  \"unit\": \"\",\n  \"quantity\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "7. PUT з порожньою назвою (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Помилка в полі Name\", () => pm.expect(pm.response.json().errors).to.have.property(\"Name\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/G-001",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-001\",\n  \"name\": \"\",\n  \"unit\": \"шт\",\n  \"quantity\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "8. GET неіснуючого id (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 404 Not Found\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Формат ProblemDetails (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/no-such-id"
+          }
+        },
+        {
+          "name": "9. PUT неіснуючого id (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 404 Not Found\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products/no-such-id",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"Z-1\",\n  \"name\": \"Неіснуючий\",\n  \"unit\": \"шт\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "DoD 3 — Помилки без деталей",
+      "item": [
+        {
+          "name": "10. \"quantity\": \"abc\" (400, не 500)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Без stack trace і назв винятків\", () => {",
+                  "  pm.expect(pm.response.text()).to.not.include(\"Exception\");",
+                  "  pm.expect(pm.response.text()).to.not.include(\"   at \");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"B-1\",\n  \"name\": \"Пісок\",\n  \"unit\": \"кг\",\n  \"quantity\": \"abc\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11. Порожнє тіло (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Без stack trace і назв винятків\", () => {",
+                  "  pm.expect(pm.response.text()).to.not.include(\"Exception\");",
+                  "  pm.expect(pm.response.text()).to.not.include(\"   at \");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products",
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12. Не JSON — text/plain (415)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 415 Unsupported Media Type\", () => pm.response.to.have.status(415));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "text/plain"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products",
+            "body": {
+              "mode": "raw",
+              "raw": "sku=A",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13. Внутрішній виняток (500 без деталей)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 500 Internal Server Error\", () => pm.response.to.have.status(500));",
+                  "pm.test(\"Формат ProblemDetails (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
+                  "pm.test(\"Без stack trace і назв винятків\", () => {",
+                  "  pm.expect(pm.response.text()).to.not.include(\"Exception\");",
+                  "  pm.expect(pm.response.text()).to.not.include(\"   at \");",
+                  "});",
+                  "pm.test(\"Немає внутрішнього тексту винятку\", () => pm.expect(pm.response.text()).to.not.include(\"Секретна\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/diagnostics/error"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Додаткові завдання + OpenAPI",
+      "item": [
+        {
+          "name": "Дод.1 Пагінація — page=2, pageSize=5",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200 OK\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"Формат {items,total,page,pageSize}\", () => { pm.expect(r.page).to.eql(2); pm.expect(r.pageSize).to.eql(5); pm.expect(r.items.length).to.be.at.most(5); pm.expect(r.total).to.be.at.least(r.items.length); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products?page=2&pageSize=5"
+          }
+        },
+        {
+          "name": "Дод.1 Пошук кирилицею — search=цем",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Усі знайдені містять «цем»\", () => pm.response.json().items.forEach(i => pm.expect((i.name + i.sku).toLowerCase()).to.include(\"цем\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products?search=цем"
+          }
+        },
+        {
+          "name": "Дод.1 Неправильна сторінка (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 400 Bad Request\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Помилки page і pageSize\", () => { const e = pm.response.json().errors; pm.expect(e).to.have.property(\"page\"); pm.expect(e).to.have.property(\"pageSize\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products?page=0&pageSize=500"
+          }
+        },
+        {
+          "name": "Дод.3 Дубль SKU (409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 409 Conflict\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Формат ProblemDetails (application/problem+json)\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\"));",
+                  "pm.test(\"Пояснення про артикул\", () => pm.expect(pm.response.json().detail).to.include(\"SKU-001\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/products",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"SKU-001\",\n  \"name\": \"Дубль\",\n  \"unit\": \"шт\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Варіант «Склад»: low-stock?threshold=20",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200 OK\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Усі залишки < 20\", () => pm.response.json().forEach(i => pm.expect(i.quantity).to.be.below(20)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/low-stock?threshold=20"
+          }
+        },
+        {
+          "name": "OpenAPI-документ описує всі маршрути",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Статус 200 OK\", () => pm.response.to.have.status(200));",
+                  "const paths = Object.keys(pm.response.json().paths);",
+                  "pm.test(\"Є /api/products і /api/products/{id}\", () => { pm.expect(paths.some(p => p.replace(/\\/$/, \"\") === \"/api/products\")).to.be.true; pm.expect(paths).to.include(\"/api/products/{id}\"); pm.expect(paths).to.include(\"/api/products/low-stock\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/openapi/v1.json"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5080"
+    },
+    {
+      "key": "id",
+      "value": ""
+    },
+    {
+      "key": "sku",
+      "value": "A-100"
+    }
+  ]
+}

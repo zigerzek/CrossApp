@@ -1,0 +1,25 @@
+$kind: http-request
+name: 6. POST з помилками в кількох полях (400 + errors)
+url: "{{baseUrl}}/api/products"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sku": "",
+      "name": "X",
+      "unit": "",
+      "quantity": -1
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Статус 400 Bad Request", () => pm.response.to.have.status(400));
+      pm.test("Формат ProblemDetails (application/problem+json)", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("application/problem+json"));
+      const errors = pm.response.json().errors;
+      pm.test("Помилки по полях Sku, Unit, Quantity", () => { pm.expect(errors).to.have.property("Sku"); pm.expect(errors).to.have.property("Unit"); pm.expect(errors).to.have.property("Quantity"); });
+      pm.test("Name коректна — помилки немає", () => pm.expect(errors).to.not.have.property("Name"));
+    language: text/javascript
+order: 1000

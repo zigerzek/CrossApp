@@ -485,6 +485,7 @@ $RECYCLE.BIN/
 # data/catalog.json та інші вхідні приклади в data/ комітяться (Cli копіює їх до bin/).
 # Файли даних, створені під час роботи (лаб. 9: Storage:DataPath/FileName), — ні:
 **/data/items.json
+**/data/api-items.json
 **/data/*.tmp
 **/data/.*.tmp
 **/logs/

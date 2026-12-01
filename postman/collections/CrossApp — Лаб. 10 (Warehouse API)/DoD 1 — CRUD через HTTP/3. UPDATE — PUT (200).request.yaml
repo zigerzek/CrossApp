@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/api/products/{{id}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sku": "{{sku}}",
+      "name": "Цемент М500",
+      "unit": "мішок",
+      "quantity": 55
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Статус 200 OK", () => pm.response.to.have.status(200));
+      pm.test("Дані замінено", () => { const p = pm.response.json(); pm.expect(p.name).to.eql("Цемент М500"); pm.expect(p.quantity).to.eql(55); });
+    language: text/javascript
+order: 4000

@@ -1,0 +1,15 @@
+# Use this workspace to collaborate
+workspace:
+  id: bef5b786-c2de-495d-8d18-1a83d2404975
+
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
+cloudResources:
+  collections:
+    ../postman/collections/CrossApp — Лаб. 10 (Warehouse API): 85416f8b-92ca-45cc-86d2-8060738eb31e
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/
